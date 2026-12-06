@@ -66,6 +66,11 @@ tr:hover td{background:rgba(141,110,99,.18)}
 .sb{display:flex;height:12px;border-radius:9px;overflow:hidden;background:var(--line)}
 .sb i,.sb u{display:block;animation:grow 1.2s both}.sb i{background:#795548}.sb u{background:#d7b98e}
 .vd{margin-top:22px;font-size:1.5rem;font-weight:900}
+.ck{display:inline-flex;gap:8px;align-items:center;margin:12px 14px 0;font-size:.95rem;cursor:pointer;position:relative;z-index:1}
+.tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:18px 0}
+.tabs button.on{background:#d7b98e;color:#2b1712;border-color:#d7b98e}
+.kp em{display:block;font-style:normal;color:var(--mut);font-size:.92rem;margin:4px 0}
+.bu{color:#c0562d;font-weight:900}.bd{color:#3f8f5a;font-weight:900}.be{color:var(--mut);font-weight:700}
 @keyframes grow{from{width:0}}
 @keyframes pulsev{50%{transform:scale(1.3)}}
 @keyframes flow{50%{background-position:100% 50%}}
@@ -79,7 +84,7 @@ tr:hover td{background:rgba(141,110,99,.18)}
 <header>
 <h1>🟤 بوابة تحليل المشتريات</h1>
 <p>لوحة تفاعلية لتحليل الفواتير والبنود والموردين والقطاعات</p>
-<label class="up">📂 ارفع شيت إكسل بنفس البيانات<input id="f" type="file" accept=".xlsx,.xls" hidden></label>
+<label class="up">📂 ارفع شيت شهر (يُضاف للمقارنة)<input id="f" type="file" accept=".xlsx,.xls" hidden></label><br><label class="ck"><input type="checkbox" id="ad" checked> إضافة للأشهر الحالية (ألغِ التحديد لاستبدال كل البيانات)</label>
 <div id="st"></div>
 </header>
 <main>
@@ -93,7 +98,16 @@ tr:hover td{background:rgba(141,110,99,.18)}
 <div class="card" style="--i:4"><h3>👩‍💼 مسؤولو القطاعات</h3><div class="cv"><canvas id="c4"></canvas></div></div>
 <div class="card" style="--i:5"><h3>🤝 أكبر 6 موردين</h3><div class="cv"><canvas id="c5"></canvas></div></div>
 <div class="card" style="--i:6"><h3>📑 شهادات الدفعات المقدمة</h3><div class="cv"><canvas id="c6"></canvas></div></div>
-<div class="card wide" style="--i:7"><h3>📊 مقارنة الموظفين: القيمة (أعمدة) وعدد الفواتير (خط)</h3><div class="cv"><canvas id="c7"></canvas></div></div>
+<div class="card wide" style="--i:6"><h3>📆 الإنفاق الشهري (اضغط على شهر لتصفية الصفحة)</h3><div class="cv"><canvas id="m1"></canvas></div></div>
+<div class="card wide" style="--i:7"><h3>🔁 المقارنة بين شهرين</h3>
+<div class="vd" id="cmpmsg">📂 ارفع شيت شهر آخر (مع تفعيل «إضافة للأشهر الحالية») لتظهر المقارنة بين الشهور</div>
+<div id="cmpw"><div class="vs"><select id="ma"></select><span>مقابل</span><select id="mb"></select></div>
+<div class="kp" id="mk"></div>
+<div class="tabs"><button data-d="sector" onclick="CD=this.dataset.d;cmp()">🏢 القطاعات</button><button data-d="supp" onclick="CD=this.dataset.d;cmp()">🤝 الموردون</button><button data-d="resp" onclick="CD=this.dataset.d;cmp()">👩‍💼 الموظفون</button><button data-d="method" onclick="CD=this.dataset.d;cmp()">💳 طرق السداد</button></div>
+<div class="ins" id="mi"></div>
+<div class="cv"><canvas id="m2"></canvas></div>
+<div class="tw" style="margin-top:16px"><table id="mt"></table></div></div></div>
+<div class="card wide" style="--i:8"><h3>📊 مقارنة الموظفين: القيمة (أعمدة) وعدد الفواتير (خط)</h3><div class="cv"><canvas id="c7"></canvas></div></div>
 <div class="card wide" style="--i:8"><h3>👩‍💼 تحليل الموظفين (اضغط على أي موظف لتصفية الصفحة)</h3><div class="tw"><table id="et"></table></div></div>
 <div class="card wide" style="--i:9"><h3>⚔️ مقارنة مباشرة بين موظفين</h3><div class="vs"><select id="va"></select><span>ضد</span><select id="vb"></select></div><div id="vsb"></div></div>
 <div class="card wide" style="--i:10"><h3>🔎 أعلى 10 بنود قيمةً</h3><div class="tw"><table id="tb"></table></div></div>
@@ -105,7 +119,7 @@ const $=s=>document.querySelector(s),nf=n=>Math.round(n).toLocaleString('ar-EG')
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),cut=(s,n)=>s.length>n?s.slice(0,n)+'…':s;
 const P=['#3E2723','#5D4037','#795548','#8D6E63','#A1887F','#BCAAA4','#C9A27E','#D7B98E','#E6D3B8','#4E342E'];
 const PD=['#E6D3B8','#D7B98E','#C9A27E','#BCAAA4','#A1887F','#8D6E63','#795548','#6D4C41','#5D4037','#4E342E'];
-const K=[['sector','القطاع / الإدارة'],['resp','مسؤول القطاع'],['method','طريقة السداد'],['supp','المورد'],['cert','شهادة الدفعات']];
+const K=[['m','الشهر'],['sector','القطاع / الإدارة'],['resp','مسؤول القطاع'],['method','طريقة السداد'],['supp','المورد'],['cert','شهادة الدفعات']];
 let D=[],F={},CH={};
 const dk=()=>{const t=document.documentElement.dataset.theme;return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)};
 const pal=n=>Array.from({length:n},(_,i)=>(dk()?PD:P)[i%10]);
@@ -116,17 +130,17 @@ const cert=s=>{s=norm(s);return/لا يوجد/.test(s)?'بدون شهادة دف
 function load(a,name){
  const h=a[0].map(norm),ix=(k,d)=>{const i=h.findIndex(x=>x.includes(k));return i<0?d:i};
  const c={d:ix('تاريخ',0),it:ix('بيان',1),q:ix('الكمية',3),p:ix('السعر',4),l:ix('الاجمالي',5),inv:ix('قيمة الفاتورة',6),sec:ix('الادارة',7),rs:ix('مسؤول القطاع',8),ex:ix('طريقة',9),su:ix('المورد',11),ce:ix('شهادة',12)};
- const R=a.slice(1).map(r=>{const q=num(r[c.q]);let l=num(r[c.l]);if(!l)l=q*num(r[c.p]);return{d:day(r[c.d]),it:norm(r[c.it]),q,l,inv:num(r[c.inv]),sector:norm(r[c.sec])||'غير محدد',resp:norm(r[c.rs])||'غير محدد',method:meth(r[c.ex]),supp:norm(r[c.su])||'غير محدد',cert:cert(r[c.ce])}}).filter(r=>r.l!==0);
+ const R=a.slice(1).map(r=>{const q=num(r[c.q]);let l=num(r[c.l]);if(!l)l=q*num(r[c.p]);const dd=day(r[c.d]);return{d:dd,m:dd.slice(0,7),it:norm(r[c.it]),q,l,inv:num(r[c.inv]),sector:norm(r[c.sec])||'غير محدد',resp:norm(r[c.rs])||'غير محدد',method:meth(r[c.ex]),supp:norm(r[c.su])||'غير محدد',cert:cert(r[c.ce])}}).filter(r=>r.l!==0);
  if(!R.length){$('#st').textContent='⚠️ لم أجد بيانات صالحة - تأكد أن الأعمدة بنفس ترتيب وأسماء الملف الأصلي';return}
- D=R;F={};mkF();mkV();
+ const ms=new Set(R.map(r=>r.m));D=$('#ad').checked?D.filter(r=>!ms.has(r.m)).concat(R):R;F={};mkF();mkV();mkM();
  if(!$('#kp').children.length)$('#kp').innerHTML=[['إجمالي القيمة (ج.م)','#3E2723'],['عدد الفواتير','#5D4037'],['عدد البنود','#795548'],['عدد الموردين','#8D6E63'],['عدد القطاعات','#A1887F'],['متوسط قيمة البند (ج.م)','#C9A27E']].map((x,i)=>`<div class="card" style="--i:${i};--c:${x[1]}"><small>${x[0]}</small><b>٠</b></div>`).join('');
- $('#st').textContent='✅ المصدر: '+name+' — '+nf(D.length)+' بند';render()}
+ $('#st').textContent='✅ الأشهر المحمّلة: '+[...new Set(D.map(r=>r.m))].sort().map(mn).join(' ، ')+' — '+nf(D.length)+' بند';render()}
 function mkF(){const f=$('#fl'),ds=D.map(r=>r.d).filter(Boolean).sort();
- f.innerHTML=K.map(([k,t])=>`<label>${t}<select data-k="${k}"><option value="">الكل</option>${[...new Set(D.map(r=>r[k]))].sort((a,b)=>a.localeCompare(b,'ar')).map(v=>`<option value="${esc(v)}">${esc(cut(v,40))}</option>`).join('')}</select></label>`).join('')+`<label>من تاريخ<input type="date" data-k="from" min="${ds[0]||''}" max="${ds.at(-1)||''}"></label><label>إلى تاريخ<input type="date" data-k="to" min="${ds[0]||''}" max="${ds.at(-1)||''}"></label><button id="rs">↺ إعادة ضبط</button>`;
+ f.innerHTML=K.map(([k,t])=>`<label>${t}<select data-k="${k}"><option value="">الكل</option>${[...new Set(D.map(r=>r[k]))].sort((a,b)=>a.localeCompare(b,'ar')).map(v=>`<option value="${esc(v)}">${esc(k==='m'?mn(v):cut(v,40))}</option>`).join('')}</select></label>`).join('')+`<label>من تاريخ<input type="date" data-k="from" min="${ds[0]||''}" max="${ds.at(-1)||''}"></label><label>إلى تاريخ<input type="date" data-k="to" min="${ds[0]||''}" max="${ds.at(-1)||''}"></label><button id="rs">↺ إعادة ضبط</button>`;
  f.onchange=e=>{F[e.target.dataset.k]=e.target.value;render()};
  $('#rs').onclick=()=>{F={};f.querySelectorAll('select,input').forEach(x=>x.value='');render()}}
 function setF(k,v){F[k]=F[k]===v?'':v;const s=$(`select[data-k=${k}]`);if(s)s.value=F[k];render()}
-const fd=s=>D.filter(r=>K.every(([k])=>k===s||!F[k]||r[k]===F[k])&&(!F.from||r.d>=F.from)&&(!F.to||r.d<=F.to));
+const fd=(s,nd)=>D.filter(r=>K.every(([k])=>k===s||!F[k]||r[k]===F[k])&&(nd||((!F.from||r.d>=F.from)&&(!F.to||r.d<=F.to))));
 function grp(R,k,n){const m=new Map;R.forEach(r=>m.set(r[k],(m.get(r[k])||0)+r.l));const a=[...m].sort((x,y)=>y[1]-x[1]);return n?a.slice(0,n):a}
 function cu(el,to){const from=+el.dataset.v||0;el.dataset.v=to;const t0=performance.now();(function s(t){const p=Math.min(1,(t-t0)/1200),e=1-Math.pow(1-p,4);el.textContent=nf(from+(to-from)*e);if(p<1)requestAnimationFrame(s)})(t0)}
 function draw(id,t,L,V,ks,ck,o={}){
@@ -159,8 +173,41 @@ function render(){
  draw('c3','doughnut',...mp(grp(R,'method')),'method',{cutout:'58%'});
  draw('c4','radar',...mp(grp(R,'resp')),'resp');
  draw('c5','polarArea',...mp(grp(R,'supp',6)),'supp');
- draw('c6','pie',...mp(grp(R,'cert')),'cert');combo(R);empT(R);vs();
+ draw('c6','pie',...mp(grp(R,'cert')),'cert');combo(R);empT(R);vs();mon();cmp();
  $('#tb').innerHTML='<tr><th>#</th><th>بيان البند</th><th>القطاع</th><th>المورد</th><th>الكمية</th><th>القيمة (ج.م)</th></tr>'+[...R].sort((x,y)=>y.l-x.l).slice(0,10).map((r,i)=>`<tr><td>${nf(i+1)}</td><td>${esc(cut(r.it,60))}</td><td>${esc(cut(r.sector,28))}</td><td>${esc(cut(r.supp,30))}</td><td>${nf(r.q)}</td><td><b>${nf(r.l)}</b></td></tr>`).join('')}
+let CD='sector';
+const mn=k=>k?new Date(k+'-15T12:00:00').toLocaleDateString('ar-EG',{month:'long',year:'numeric'}):'غير مؤرخ';
+const DN={sector:'القطاعات',supp:'الموردين',resp:'الموظفين',method:'طرق السداد'};
+const pf=x=>(Math.abs(x)*100).toLocaleString('ar-EG',{maximumFractionDigits:1})+'٪';
+const chg=(a,b)=>b?(a-b)/Math.abs(b):(a?Infinity:0);
+const bdg=(a,b)=>{const c=chg(a,b);return c===Infinity?'<span class="bu">🆕 جديد</span>':Math.abs(c)<.0005?'<span class="be">＝ ثابت</span>':`<span class="${c>0?'bu':'bd'}">${c>0?'▲':'▼'} ${pf(c)}</span>`};
+function mkM(){const ms=[...new Set(D.map(r=>r.m))].sort(),o=ms.map(k=>`<option value="${k}">${mn(k)}</option>`).join('');$('#ma').innerHTML=$('#mb').innerHTML=o;$('#ma').value=ms.at(-1);$('#mb').value=ms.at(-2)||ms.at(-1);$('#ma').onchange=$('#mb').onchange=cmp}
+function mkc(id,t,L,ds,o={}){let c=CH[id];if(c){c.data.labels=L;c.data.datasets=ds;c._ks=o.ks;c.update();return}
+ const gl=css('--line');c=CH[id]=new Chart($('#'+id),{type:t,data:{labels:L,datasets:ds},options:{responsive:true,maintainAspectRatio:false,
+  scales:{x:{grid:{display:false}},y:{position:'right',grid:{color:gl},ticks:{callback:v=>nf(v)}},...(o.sc||{})},
+  animation:{duration:1600,easing:'easeOutQuart',delay:x=>x.type==='data'&&x.mode==='default'?x.dataIndex*70:0},
+  onClick:(ev,el)=>{if(el.length&&o.ck)o.ck(c._ks[el[0].index])},
+  plugins:{legend:{position:'bottom',rtl:true,labels:{font:{size:13,weight:'700'},boxWidth:16}},tooltip:{rtl:true,textDirection:'rtl',bodyFont:{size:14},callbacks:{label:x=>' '+x.dataset.label+': '+nf(x.raw)}}}}});c._ks=o.ks}
+function mon(){
+ const R=fd('m',1),ms=[...new Set(R.map(r=>r.m))].sort(),g=ms.map(k=>R.filter(r=>r.m===k)),w=dk()?'#fff':'#2b1712';
+ mkc('m1','bar',ms.map(mn),[{type:'bar',label:'القيمة (ج.م)',data:g.map(x=>x.reduce((s,r)=>s+r.l,0)),backgroundColor:pal(ms.length),borderRadius:12,yAxisID:'y',order:2},{type:'line',label:'عدد البنود',data:g.map(x=>x.length),borderColor:w,backgroundColor:w,tension:.35,borderWidth:3,pointRadius:7,yAxisID:'y1',order:1}],{ks:ms,ck:k=>setF('m',k),sc:{y1:{position:'left',grid:{display:false},ticks:{precision:0,callback:v=>nf(v)}}}})}
+function cmp(){
+ const ms=[...new Set(D.map(r=>r.m))].sort(),ok=ms.length>1;
+ $('#cmpw').style.display=ok?'':'none';$('#cmpmsg').style.display=ok?'none':'';
+ if(!ok)return;
+ const a=$('#ma').value,b=$('#mb').value,R=fd('m',1),ra=R.filter(r=>r.m===a),rb=R.filter(r=>r.m===b);
+ const st=x=>{const l=x.reduce((s,r)=>s+r.l,0);return[l,x.filter(r=>r.inv!==0).length,x.length,new Set(x.map(r=>r.supp)).size,new Set(x.map(r=>r.sector)).size,x.length?l/x.length:0]};
+ const SA=st(ra),SB=st(rb),T=['إجمالي القيمة (ج.م)','عدد الفواتير','عدد البنود','عدد الموردين','عدد القطاعات','متوسط البند (ج.م)'],C=['#3E2723','#5D4037','#795548','#8D6E63','#A1887F','#C9A27E'];
+ $('#mk').innerHTML=T.map((t,i)=>`<div class="card" style="--i:${i};--c:${C[i]}"><small>${t}</small><b>${nf(SA[i])}</b><em>${mn(b)}: ${nf(SB[i])}</em>${bdg(SA[i],SB[i])}</div>`).join('');
+ document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.d===CD));
+ const A=new Map(grp(ra,CD)),B2=new Map(grp(rb,CD));
+ const L2=[...new Set([...A.keys(),...B2.keys()])].map(n=>({n,a:A.get(n)||0,b:B2.get(n)||0,d:(A.get(n)||0)-(B2.get(n)||0)})).sort((x,y)=>Math.max(y.a,y.b)-Math.max(x.a,x.b));
+ const hi=[...L2].sort((x,y)=>y.d-x.d)[0],lo=[...L2].sort((x,y)=>x.d-y.d)[0],U=hi&&hi.d>0?hi:null,V=lo&&lo.d<0?lo:null;
+ const nm=x=>x?esc(cut(x.n,34)):'—',sb=x=>x?(x.d>0?'+':'')+nf(x.d)+' ج.م · '+(x.b?bdg(x.a,x.b):'<span class="bu">🆕 جديد</span>'):'لا يوجد';
+ $('#mi').innerHTML=[['📈 أكبر زيادة في '+DN[CD],nm(U),sb(U)],['📉 أكبر نقص في '+DN[CD],nm(V),sb(V)],['🔄 جدد / اختفوا',nf(L2.filter(x=>!x.b&&x.a).length)+' جديد · '+nf(L2.filter(x=>!x.a&&x.b).length)+' اختفى','مقارنةً بـ'+mn(b)]].map((x,i)=>`<div class="card" style="--i:${i}">${x[0]}<b>${x[1]}</b>${x[2]}</div>`).join('');
+ const t8=L2.slice(0,8),d=dk();
+ mkc('m2','bar',t8.map(x=>cut(x.n,18)),[{label:mn(a),data:t8.map(x=>x.a),backgroundColor:d?'#D7B98E':'#4E342E',borderRadius:10},{label:mn(b),data:t8.map(x=>x.b),backgroundColor:d?'#8D6E63':'#BCAAA4',borderRadius:10}],{ks:t8.map(x=>x.n),ck:k=>setF(CD,k)});
+ $('#mt').innerHTML=`<tr><th>${DN[CD]}</th><th>${mn(a)}</th><th>${mn(b)}</th><th>الفرق</th><th>التغير</th></tr>`+L2.slice(0,15).map(x=>`<tr><td><b>${esc(cut(x.n,44))}</b></td><td>${nf(x.a)}</td><td>${nf(x.b)}</td><td class="${x.d>0?'bu':x.d<0?'bd':''}">${x.d>0?'+':''}${nf(x.d)}</td><td>${x.b?bdg(x.a,x.b):(x.a?'<span class="bu">🆕 جديد</span>':'—')}${!x.a&&x.b?' <span class="bd">(اختفى)</span>':''}</td></tr>`).join('')}
 function emp(R){const m=new Map;R.forEach(r=>{let o=m.get(r.resp);if(!o){o={n:r.resp,l:0,c:0,iv:0,u:0,s:new Set,p:new Set};m.set(r.resp,o)}o.l+=r.l;o.c++;if(r.inv!==0)o.iv++;if(r.method==='لم يتم السداد')o.u+=r.l;o.s.add(r.sector);o.p.add(r.supp)});return[...m.values()].sort((a,b)=>b.l-a.l)}
 function combo(R){
  const E=emp(R),ks=E.map(o=>o.n),dkm=dk(),gl=css('--line');
